@@ -14,7 +14,7 @@ export function AuthProvider({ children }) {
   const [ready, setReady] = useState(false);
   const router = useRouter();
   const path = usePathname();
-
+const onLogin = path.replace(/\/$/, '') === '/login';
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => { setUser(data.session?.user ?? null); setReady(true); });
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_e, s) => setUser(s?.user ?? null));
@@ -27,11 +27,10 @@ export function AuthProvider({ children }) {
   }, [user?.id]);
 
   useEffect(() => {
-    if (ready && !user && path !== '/login') router.replace('/login');
-  }, [ready, user, path, router]);
-
+   if (ready && !user && !onLogin) router.replace('/login');
+  }, [ready, user, onLogin, router]);
   if (!ready) return <p className="pad">लोड हो रहा है…</p>;
-  if (!user && path !== '/login') return null;
+  if (!user && !onLogin) return null;
   return <Ctx.Provider value={{ user, profile }}>{children}</Ctx.Provider>;
 }
 
