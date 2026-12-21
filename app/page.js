@@ -1,0 +1,114 @@
+'use client';
+import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
+import { supabase } from '@/lib/supabase';
+import { useAuth } from '@/components/Auth';
+import { SsoHome } from '@/components/SsoHome';
+import { LinemanHome } from '@/components/LinemanHome';
+import { AdminHome } from '@/components/AdminHome';
+import { JeHome } from '@/components/JeHome';
+
+const LABEL = { charged: 'चार्ज्ड', shutdown: 'शटडाउन', earthed: 'अर्थेड', work: 'काम जारी' };
+const OVERDUE_MIN = 30; // इतने मिनट चेक-इन न आए तो चेतावनी
+
+export default function Dashboard() {
+  const { profile } = useAuth();
+  const [feeders, setFeeders] = useState([]);
+  const [permits, setPermits] = useState([]);
+  const [sos, setSos] = useState([]);
+  const [err, setErr] = useState('');
+  const [now, setNow] = useState(Date.now());
+
+  const load = useCallback(async () => {
+    const [f, p, s] = await Promise.all([
+      supabase.from('feeders').select('*').order('name'),
+      supabase.from('permits').select('id,feeder_id,status,last_checkin_at').neq('status', 'closed'),
+      supabase.from('sos_alerts').select('id,permits(feeders(name))').is('resolved_at', null),
+    ]);
+    const e = f.error || p.error || s.error;
+    if (e) setErr(e.message);
+    setFeeders(f.data ?? []); setPermits(p.data ?? []); setSos(s.data ?? []);
+  }, []);
+
+  useEffect(() => {
+    load();
+    const ch = supabase.channel('dashboard')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'feeders' }, load)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'permits' }, load)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'sos_alerts' }, load)
+      .subscribe();
+    const t = setInterval(() => setNow(Date.now()), 30000);
+    return () => { supabase.removeChannel(ch); clearInterval(t); };
+  }, [load]);
+
+  const role = profile?.role;
+  const count = (s) => feeders.filter((f) => f.state === s).length;
+  const kpis = [
+    ['--sand', 'कुल फीडर', feeders.length, 'सिस्टम में'],
+    ['--red', 'चार्ज्ड', count('charged'), 'लाइन चालू है'],
+    ['--amber', 'शटडाउन', count('shutdown'), 'अर्थिंग बाकी'],
+    ['--green', 'अर्थेड', count('earthed'), 'काम के लिए तैयार'],
+    ['--blue', 'काम जारी', count('work'), 'लाइनमैन फील्ड में'],
+    ['--purple', 'खुले Permit', permits.length, 'अभी चल रहे'],
+  ];
+
+  async function charge(id) {
+    setErr('');
+    const { error } = await supabase.rpc('charge_feeder', { fid: id });
+    if (error) setErr(error.message);
+  }
+
+  return (
+    <>
+      {sos.length > 0 && (
+        <div className="alert" role="alert">
+          <div><b>आपातकाल: {sos.length} SOS अलर्ट सक्रिय</b>
+            {sos.map((s) => s.permits?.feeders?.name).filter(Boolean).join(', ')}</div>
+          <Link href="/emergency">आपातकाल खोलें</Link>
+        </div>
+      )}
+      <div className="head">
+        <div><h1>फीडर डैशबोर्ड</h1>
+          <p className="note" style={{ margin: 0 }}>{new Date().toLocaleDateString('hi-IN', { day: 'numeric', month: 'long', year: 'numeric' })} की लाइव स्थिति</p></div>
+      </div>
+      {err && <div className="msg" role="alert">⛔ {err}</div>}
+      {role === 'admin' ? <AdminHome /> : role === 'je' ? <JeHome /> : role === 'sso' ? <SsoHome /> : role === 'lineman' ? <LinemanHome /> : (
+        <div className="kpis">
+          {kpis.map(([c, t, n, sub]) => (
+            <div key={t} className="kpi" style={{ '--c': `var(${c})` }}><span>{t}</span><strong>{n}</strong><small>{sub}</small></div>
+          ))}
+        </div>
+      )}
+      <section className="panel">
+        <h2>फीडर की स्थिति</h2>
+        <div className="scroll">
+          <table>
+            <thead><tr><th className="l">फीडर</th><th className="l">क्षेत्र</th><th>स्थिति</th><th>Permit</th><th>पिछला चेक-इन</th><th>कार्रवाई</th></tr></thead>
+            <tbody>
+              {feeders.map((f) => {
+                const p = permits.find((x) => x.feeder_id === f.id);
+                const mins = p?.last_checkin_at ? Math.floor((now - new Date(p.last_checkin_at)) / 60000) : null;
+                const late = p?.status === 'work' && mins > OVERDUE_MIN;
+                return (
+                  <tr key={f.id}>
+                    <td className="n">{f.name}</td>
+                    <td className="l">{f.area}</td>
+                    <td><span className={`tag t-${f.state}`}>{LABEL[f.state]}</span></td>
+                    <td>{p ? 'खुला' : <span className="z">0</span>}</td>
+                    <td>{p?.status === 'work' && mins !== null ? <b style={{ color: late ? 'var(--red)' : undefined }}>{mins} मिनट पहले{late ? ' ⏰' : ''}</b> : <span className="z">—</span>}</td>
+                    <td>
+                      {p && <Link className="btn sm" href={`/permit/?id=${p.id}`}>Permit खोलें</Link>}
+                      {!p && f.state === 'charged' && role === 'lineman' && <Link className="btn sm" href={`/shutdown/?feeder=${f.id}`}>Permit माँगें</Link>}
+                      {!p && f.state !== 'charged' && ['control_room', 'admin'].includes(role) && <button className="btn sm" onClick={() => charge(f.id)}>फीडर चार्ज करें</button>}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        <p className="legend">लाल: चार्ज्ड (खतरा) · पीला: शटडाउन, अर्थिंग बाकी · हरा: अर्थेड · नीला: काम जारी</p>
+      </section>
+    </>
+  );
+}
