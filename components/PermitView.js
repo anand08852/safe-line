@@ -5,6 +5,7 @@ import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/components/Auth';
 import { ChecklistTable } from '@/components/Checklist';
 import { gap } from '@/lib/checklist';
+import { loc } from '@/lib/lang';
 
 const STEPS = [['requested', 'घोषणा'], ['verify', 'सत्यापन'], ['shutdown', 'अर्थिंग'], ['earthed', 'तैयार'], ['work', 'काम'], ['done', 'क्लोज़र']];
 const FIELDS = [['sub', 'उपकेंद्र का नाम'], ['je', 'अवर अभियन्ता का नाम'], ['jeMob', 'अवर अभियन्ता का मो०नं०', 'tel'], ['lm', 'लाइनमैन का नाम (हस्ताक्षर)'], ['lmMob', 'लाइनमैन का मो०नं०', 'tel']];
@@ -139,7 +140,7 @@ export default function PermitView({ id }) {
 
       {p.status === 'shutdown' && (
         <>
-          <div className="msg ok">शटडाउन: {new Date(p.shutdown_at).toLocaleString('hi-IN')}। उपकेंद्र {p.form.sub}, एस०एस०ओ० {p.sso.name}।</div>
+          <div className="msg ok">शटडाउन: {new Date(p.shutdown_at).toLocaleString(loc())}। उपकेंद्र {p.form.sub}, एस०एस०ओ० {p.sso.name}।</div>
           <p>काम से पहले की जांच:</p>
           <label className="chk"><input type="checkbox" disabled={!isL} checked={!!d.tester} onChange={(e) => setD({ ...d, tester: e.target.checked })} /> टेस्टर से लाइन डेड जांची</label>
           <label className="chk"><input type="checkbox" disabled={!isL} checked={!!d.rod} onChange={(e) => setD({ ...d, rod: e.target.checked })} /> दोनों तरफ अर्थिंग रॉड लगाई</label>

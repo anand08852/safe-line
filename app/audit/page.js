@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { ACT } from '@/lib/checklist';
+import { loc } from '@/lib/lang';
 
 export default function Audit() {
   const [rows, setRows] = useState([]);
@@ -32,7 +33,7 @@ export default function Audit() {
           <tbody>
             {rows.map((r) => (
               <tr key={r.id}>
-                <td>{new Date(r.created_at).toLocaleString('hi-IN')}</td>
+                <td>{new Date(r.created_at).toLocaleString(loc())}</td>
                 <td className="l">{ACT[r.action] || r.action}</td>
                 <td className="l">{feeders[r.details?.feeder] || '—'}</td>
                 <td className="l">{names[r.actor] || '—'}</td>

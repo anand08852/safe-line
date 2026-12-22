@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { ROLE_LABEL } from '@/lib/checklist';
+import { tr } from '@/lib/lang';
 
 async function api(body) {
   const { data: { session } } = await supabase.auth.getSession();
@@ -37,7 +38,7 @@ export default function Users() {
   async function add() { if (await run({ action: 'create', ...nu }, 'यूज़र जोड़ दिया गया।')) setNu({ ...nu, name: '', mobile: '' }); }
   async function reset(u) {
     if (!nu.password) return setErr('ऊपर "अस्थायी पासवर्ड" भरें, वही नया पासवर्ड बनेगा।');
-    if (confirm(`${u.full_name} का पासवर्ड "${nu.password}" कर दें?`)) run({ action: 'password', id: u.id, password: nu.password }, 'पासवर्ड बदल दिया गया।');
+    if (confirm(`${tr('पासवर्ड रीसेट')}: ${u.full_name} → "${nu.password}"?`)) run({ action: 'password', id: u.id, password: nu.password }, 'पासवर्ड बदल दिया गया।');
   }
   const list = users.filter((u) => (!rf || u.role === rf) && (!q || `${u.full_name} ${u.phone}`.toLowerCase().includes(q.toLowerCase())));
 

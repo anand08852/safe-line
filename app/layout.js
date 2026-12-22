@@ -1,6 +1,7 @@
 import './globals.css';
 import { Bitter, Mukta } from 'next/font/google';
 import { AuthProvider, Shell } from '@/components/Auth';
+import { LangProvider } from '@/components/Lang';
 
 const head = Bitter({ subsets: ['latin'], weight: ['800'], variable: '--f-head' });
 const body = Mukta({ subsets: ['devanagari', 'latin'], weight: ['400', '600', '800'], variable: '--f-body' });
@@ -16,7 +17,7 @@ export default function RootLayout({ children }) {
   return (
     <html lang="hi">
       <body className={`${head.variable} ${body.variable}`}>
-        <AuthProvider><Shell>{children}</Shell></AuthProvider>
+        <LangProvider><AuthProvider><Shell>{children}</Shell></AuthProvider></LangProvider>
       </body>
     </html>
   );

@@ -7,6 +7,7 @@ import { SsoHome } from '@/components/SsoHome';
 import { LinemanHome } from '@/components/LinemanHome';
 import { AdminHome } from '@/components/AdminHome';
 import { JeHome } from '@/components/JeHome';
+import { loc } from '@/lib/lang';
 
 const LABEL = { charged: 'चार्ज्ड', shutdown: 'शटडाउन', earthed: 'अर्थेड', work: 'काम जारी' };
 const OVERDUE_MIN = 30; // इतने मिनट चेक-इन न आए तो चेतावनी
@@ -69,7 +70,7 @@ export default function Dashboard() {
       )}
       <div className="head">
         <div><h1>फीडर डैशबोर्ड</h1>
-          <p className="note" style={{ margin: 0 }}>{new Date().toLocaleDateString('hi-IN', { day: 'numeric', month: 'long', year: 'numeric' })} की लाइव स्थिति</p></div>
+          <p className="note" style={{ margin: 0 }}>{new Date().toLocaleDateString(loc(), { day: 'numeric', month: 'long', year: 'numeric' })} की लाइव स्थिति</p></div>
       </div>
       {err && <div className="msg" role="alert">⛔ {err}</div>}
       {role === 'admin' ? <AdminHome /> : role === 'je' ? <JeHome /> : role === 'sso' ? <SsoHome /> : role === 'lineman' ? <LinemanHome /> : (

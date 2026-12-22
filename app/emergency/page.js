@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/components/Auth';
+import { loc } from '@/lib/lang';
 
 export default function Emergency() {
   const { profile } = useAuth();
@@ -39,7 +40,7 @@ export default function Emergency() {
             {rows.length === 0 && <tr><td colSpan={6} className="z">अभी कोई SOS नहीं।</td></tr>}
             {rows.map((r) => (
               <tr key={r.id}>
-                <td>{new Date(r.created_at).toLocaleString('hi-IN')}</td>
+                <td>{new Date(r.created_at).toLocaleString(loc())}</td>
                 <td className="n">{r.permits?.feeders?.name}</td>
                 <td className="l">{r.profiles?.full_name || '—'}</td>
                 <td>{r.lat ? <a href={`https://maps.google.com/?q=${r.lat},${r.lng}`} target="_blank" rel="noreferrer">नक्शे में देखें</a> : <span className="z">—</span>}</td>

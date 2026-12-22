@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter, usePathname } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { ROLE_LABEL } from '@/lib/checklist';
+import { LangSwitch } from '@/components/Lang';
 
 const Ctx = createContext({ user: null, profile: null });
 export const useAuth = () => useContext(Ctx);
@@ -14,7 +15,8 @@ export function AuthProvider({ children }) {
   const [ready, setReady] = useState(false);
   const router = useRouter();
   const path = usePathname();
-const onLogin = path.replace(/\/$/, '') === '/login';
+  const onLogin = path.replace(/\/$/, '') === '/login'; // स्थिर साइट में पता '/login/' होता है
+
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => { setUser(data.session?.user ?? null); setReady(true); });
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_e, s) => setUser(s?.user ?? null));
@@ -27,8 +29,9 @@ const onLogin = path.replace(/\/$/, '') === '/login';
   }, [user?.id]);
 
   useEffect(() => {
-   if (ready && !user && !onLogin) router.replace('/login');
+    if (ready && !user && !onLogin) router.replace('/login');
   }, [ready, user, onLogin, router]);
+
   if (!ready) return <p className="pad">लोड हो रहा है…</p>;
   if (!user && !onLogin) return null;
   return <Ctx.Provider value={{ user, profile }}>{children}</Ctx.Provider>;
@@ -75,7 +78,7 @@ export function Shell({ children }) {
     return () => { supabase.removeChannel(ch); };
   }, [user?.id, role]);
 
-  if (!user) return <main className="auth">{children}</main>;
+  if (!user) return <main className="auth"><div style={{ maxWidth: 220, marginLeft: 'auto' }}><LangSwitch /></div>{children}</main>;
   const staff = ['je', 'sso', 'control_room', 'admin'].includes(role);
   const nav = [['/', 'डैशबोर्ड', 'bar']];
   const hist = ['/history', 'शटडाउन इतिहास', 'clock'], evid = ['/evidence', 'फोटो / साक्ष्य', 'image'];
@@ -104,6 +107,7 @@ export function Shell({ children }) {
         </nav>
         <div className="foot">
           <div className="pill">{profile?.full_name || user.email}<small>{ROLE_LABEL[role] || '…'}</small></div>
+          <LangSwitch />
           <label className="togg"><span>डार्क मोड</span><input type="checkbox" role="switch" checked={dark} onChange={toggleTheme} /></label>
           <button className="btn alt sm" onClick={() => supabase.auth.signOut()}>लॉग आउट</button>
         </div>

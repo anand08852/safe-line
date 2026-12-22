@@ -105,3 +105,6 @@ select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(-
 .bar i{display:block;height:14px;border-radius:7px;background:var(--accent)}
 .togg{display:flex;justify-content:space-between;align-items:center;font-size:.9rem;font-weight:600}.togg input{width:42px;height:22px;margin:0}
 .inl{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}.inl label{margin:0;flex:1;min-width:150px}
+.langsw{display:flex;border:1px solid var(--soft);border-radius:8px;overflow:hidden}
+.langsw button{flex:1;border:0;background:transparent;color:var(--ink);font:inherit;font-weight:700;padding:8px;min-height:40px;cursor:pointer}
+.langsw button[aria-pressed="true"]{background:var(--accent);color:var(--on)}

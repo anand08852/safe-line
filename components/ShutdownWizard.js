@@ -183,7 +183,7 @@ export default function ShutdownWizard({ id }) {
             <h2>फोटो</h2>
             <p className="note">साक्ष्य के लिए फोटो जोड़ें, जैसे ब्रेकर रैकआउट पोजीशन और शटडाउन प्लेट। अर्थिंग की फोटो बाद के चरण में ली जाएगी।</p>
             <div className="filters">
-              <label>फोटो का प्रकार<select value={label} onChange={(e) => setLabel(e.target.value)}>{LABELS.map((l) => <option key={l}>{l}</option>)}</select></label>
+              <label>फोटो का प्रकार<select value={label} onChange={(e) => setLabel(e.target.value)}>{LABELS.map((l) => <option key={l} value={l}>{l}</option>)}</select></label>
               <label>फोटो चुनें / खींचें<input type="file" accept="image/*" capture="environment" disabled={busy} onChange={upload} /></label>
             </div>
             <div className="thumbs">{d.photos.map((x) => (
