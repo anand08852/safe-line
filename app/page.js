@@ -19,6 +19,8 @@ export default function Dashboard() {
   const [sos, setSos] = useState([]);
   const [err, setErr] = useState('');
   const [now, setNow] = useState(Date.now());
+  const [otpFor, setOtpFor] = useState(null); // किस फीडर के लिए कोड पूछ रहे हैं
+  const [otp, setOtp] = useState('');
 
   const load = useCallback(async () => {
     const [f, p, s] = await Promise.all([
@@ -55,8 +57,15 @@ export default function Dashboard() {
 
   async function charge(id) {
     setErr('');
-    const { error } = await supabase.rpc('charge_feeder', { fid: id });
-    if (error) setErr(error.message);
+    const { data, error } = await supabase.rpc('charge_feeder', { fid: id, otp: otp.trim() || null });
+    if (error) return setErr(error.message);
+    if (data === 'ok') { setOtpFor(null); setOtp(''); load(); return; }
+    const m = {
+      expired: 'कोड की समय-सीमा खत्म हो गई। लाइनमैन से permit खोलकर "नया कोड बनाएं" दबवाएं।',
+      locked: 'बहुत गलत कोशिशें हो चुकी हैं। लाइनमैन से नया कोड बनवाएं।',
+      no_code: 'इस फीडर के लिए कोड दर्ज नहीं है। लाइनमैन से permit खोलकर "नया कोड बनाएं" दबवाएं।',
+    };
+    setErr(String(data).startsWith('wrong:') ? `कोड गलत है। बाकी कोशिशें: ${String(data).split(':')[1]}` : (m[data] || 'चार्ज नहीं हुआ।'));
   }
 
   return (
@@ -100,7 +109,13 @@ export default function Dashboard() {
                     <td>
                       {p && <Link className="btn sm" href={`/permit/?id=${p.id}`}>Permit खोलें</Link>}
                       {!p && f.state === 'charged' && role === 'lineman' && <Link className="btn sm" href={`/shutdown/?feeder=${f.id}`}>Permit माँगें</Link>}
-                      {!p && f.state !== 'charged' && ['control_room', 'admin'].includes(role) && <button className="btn sm" onClick={() => charge(f.id)}>फीडर चार्ज करें</button>}
+                      {!p && f.state !== 'charged' && role === 'sso' && (otpFor === f.id
+                        ? <span style={{ display: 'inline-flex', flexWrap: 'wrap', gap: 6 }}>
+                            <input style={{ width: 230, minHeight: 42 }} inputMode="numeric" maxLength={6} autoFocus placeholder="लाइनमैन से मिला 6 अंकों का कोड" value={otp} onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))} />
+                            <button className="btn sm" onClick={() => charge(f.id)}>चार्ज की पुष्टि करें</button>
+                            <button className="btn sm alt" onClick={() => { setOtpFor(null); setOtp(''); }}>रद्द</button>
+                          </span>
+                        : <button className="btn sm" onClick={() => { setOtpFor(f.id); setOtp(''); setErr(''); }}>फीडर चार्ज करें</button>)}
                     </td>
                   </tr>
                 );

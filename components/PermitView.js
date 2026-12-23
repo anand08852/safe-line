@@ -24,13 +24,18 @@ export default function PermitView({ id }) {
   const [err, setErr] = useState('');
   const [info, setInfo] = useState('');
   const [busy, setBusy] = useState(false);
+  const [otp, setOtp] = useState(null); // फीडर चार्ज का कोड (केवल क्रू को दिखता है)
 
   const load = useCallback(async () => {
-    const { data, error } = await supabase.from('permits').select('*, feeders(name,area)').eq('id', id).single();
+    const { data, error } = await supabase.from('permits').select('*, feeders(name,area,state)').eq('id', id).single();
     if (error) return setErr(error.message);
     setP(data);
     const c = await supabase.from('permit_crew').select('lineman_id,safe_confirmed_at,profiles(full_name)').eq('permit_id', id);
     setCrew(c.data ?? []);
+    if (['done', 'closed'].includes(data.status)) {
+      const o = await supabase.from('handback_otps').select('code,expires_at').eq('permit_id', id).maybeSingle();
+      setOtp(o.data ?? null);
+    } else setOtp(null);
   }, [id]);
 
   useEffect(() => {
@@ -78,6 +83,11 @@ export default function PermitView({ id }) {
     const { error } = await supabase.from('sos_alerts').insert({ permit_id: id, ...loc });
     setErr(error?.message ?? ''); if (!error) setInfo('🚨 SOS भेज दिया गया। कंट्रोल रूम और एस०एस०ओ० को लोकेशन सहित अलर्ट गया है।');
   }
+  async function newCode() {
+    setErr('');
+    const { error } = await supabase.rpc('new_handback_otp', { pid: id });
+    if (error) setErr(error.message); else load();
+  }
   async function confirmSafe() {
     const { error } = await supabase.from('permit_crew').update({ safe_confirmed_at: new Date().toISOString() })
       .eq('permit_id', id).eq('lineman_id', user.id).select('permit_id').single();
@@ -97,6 +107,19 @@ export default function PermitView({ id }) {
   const editForm = p.status === 'requested' && isL;
   const mins = p.last_checkin_at ? Math.floor((Date.now() - new Date(p.last_checkin_at)) / 60000) : 0;
   const me = crew.find((c) => c.lineman_id === user.id);
+  const showOtp = isL && ['done', 'closed'].includes(p.status) && p.feeders?.state !== 'charged';
+  const otpCard = showOtp && (
+    <div className="msg warn" style={{ marginTop: 12 }}>
+      <b>फीडर चार्ज करने का कोड</b>
+      {otp ? (
+        <>
+          <div style={{ fontSize: '2.2rem', fontWeight: 800, letterSpacing: '.3em', margin: '6px 0' }}>{otp.code}</div>
+          <div className="note">{new Date(otp.expires_at) > new Date() ? `मान्य: ${new Date(otp.expires_at).toLocaleTimeString(loc(), { hour: '2-digit', minute: '2-digit' })}` : 'समय-सीमा खत्म'}। यह कोड एस०एस०ओ० को बताएं। इसके बिना फीडर चार्ज नहीं होगा।</div>
+        </>
+      ) : <div className="note">कोड अभी बना नहीं है।</div>}
+      <button className="btn sm alt" disabled={busy} onClick={newCode}>नया कोड बनाएं</button>
+    </div>
+  );
 
   return (
     <div className="panel">
@@ -174,11 +197,17 @@ export default function PermitView({ id }) {
           <p>फीडर चार्ज होने से पहले हर लाइनमैन अपनी सुरक्षा की पुष्टि करे:</p>
           {crew.map((c) => <div key={c.lineman_id} className="chk">{c.safe_confirmed_at ? '✅' : '⬜'} {c.profiles?.full_name || '—'}</div>)}
           {me && !me.safe_confirmed_at && <button className="btn alt" onClick={confirmSafe}>मैं सुरक्षित हूं</button>}
-          <button className="btn" disabled={busy || !isL} onClick={async () => { await patch({ status: 'closed' }); router.push('/'); }}>Permit बंद करें</button>
+          <button className="btn" disabled={busy || !isL} onClick={() => patch({ status: 'closed' })}>Permit बंद करें</button>
+          {otpCard}
         </>
       )}
 
-      {p.status === 'closed' && <div className="msg ok">Permit बंद हो चुका है। अब कंट्रोल रूम फीडर चार्ज कर सकता है।</div>}
+      {p.status === 'closed' && (
+        <>
+          <div className="msg ok">{p.feeders?.state === 'charged' ? 'Permit बंद हो चुका है। फीडर चार्ज हो चुका है।' : showOtp ? 'Permit बंद हो चुका है। फीडर चार्ज करने के लिए एस०एस०ओ० को नीचे का कोड बताएं।' : 'Permit बंद हो चुका है। अब एस०एस०ओ० फीडर चार्ज कर सकता है।'}</div>
+          {otpCard}
+        </>
+      )}
     </div>
   );
 }
