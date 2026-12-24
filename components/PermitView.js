@@ -4,7 +4,8 @@ import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/components/Auth';
 import { ChecklistTable } from '@/components/Checklist';
-import { gap } from '@/lib/checklist';
+import { gap, ROLE_LABEL } from '@/lib/checklist';
+import { tr } from '@/lib/lang';
 import { loc } from '@/lib/lang';
 
 const STEPS = [['requested', 'घोषणा'], ['verify', 'सत्यापन'], ['shutdown', 'अर्थिंग'], ['earthed', 'तैयार'], ['work', 'काम'], ['done', 'क्लोज़र']];
@@ -83,6 +84,11 @@ export default function PermitView({ id }) {
     const { error } = await supabase.from('sos_alerts').insert({ permit_id: id, ...loc });
     setErr(error?.message ?? ''); if (!error) setInfo('🚨 SOS भेज दिया गया। कंट्रोल रूम और एस०एस०ओ० को लोकेशन सहित अलर्ट गया है।');
   }
+  async function removeDraft() {
+    if (!confirm(tr('इस ड्राफ़्ट को हटाएं?'))) return;
+    const { error } = await supabase.rpc('cancel_draft', { pid: id });
+    if (error) setErr(error.message); else router.push('/');
+  }
   async function newCode() {
     setErr('');
     const { error } = await supabase.rpc('new_handback_otp', { pid: id });
@@ -128,6 +134,11 @@ export default function PermitView({ id }) {
       {err && <div className="msg" role="alert">⛔ {err}</div>}
       {info && <div className="msg ok">{info}</div>}
       <p className="note">क्रू: {crew.map((c) => c.profiles?.full_name || '—').join(', ')}</p>
+      {['shutdown', 'earthed', 'work', 'done'].includes(p.status) && !isL && (
+        <div className="msg warn">यह कदम केवल इस permit के क्रू का लाइनमैन कर सकता है। आपकी भूमिका: {ROLE_LABEL[profile?.role]}</div>
+      )}
+      {p.status === 'verify' && !isS && <div className="msg warn">सत्यापन केवल एस०एस०ओ० कर सकता है। आपकी भूमिका: {ROLE_LABEL[profile?.role]}</div>}
+      {profile?.role === 'admin' && p.status === 'requested' && <button className="btn sm alt" onClick={removeDraft}>ड्राफ़्ट हटाएं</button>}
 
       {['requested', 'verify'].includes(p.status) && (
         <>

@@ -21,6 +21,7 @@ export default function ShutdownWizard({ id }) {
   const [je, setJe] = useState(null);
   const [feeders, setFeeders] = useState([]);
   const [mates, setMates] = useState([]);
+  const [openMap, setOpenMap] = useState({}); // किन फीडरों पर permit खुला है (किसी का भी)
   const [crew, setCrew] = useState([]);
   const [feederId, setFeederId] = useState('');
   const [d, setD] = useState(EMPTY);
@@ -36,6 +37,9 @@ export default function ShutdownWizard({ id }) {
     if (!profile || !user) return;
     (async () => {
       const sid = profile.substation_id;
+      const o = await supabase.rpc('open_permits_by_feeder');
+      const om = Object.fromEntries((o.data ?? []).map((x) => [x.feeder_id, x]));
+      setOpenMap(om);
       if (sid) {
         const [s, j, f, m] = await Promise.all([
           supabase.from('substations').select('*').eq('id', sid).single(),
@@ -53,7 +57,7 @@ export default function ShutdownWizard({ id }) {
         setD({ ...EMPTY, ...(p.data.form || {}), photos: p.data.form?.photos || [] });
         const c = await supabase.from('permit_crew').select('lineman_id').eq('permit_id', id);
         setCrew((c.data ?? []).map((x) => x.lineman_id).filter((x) => x !== user.id));
-      } else if (pre) setFeederId(pre);
+      } else if (pre && !om[pre]) setFeederId(pre);
       setReady(true);
     })();
   }, [profile?.id, user?.id, id]); // eslint-disable-line
@@ -72,7 +76,7 @@ export default function ShutdownWizard({ id }) {
   async function ensure() {
     if (pid) return pid;
     const { data, error } = await supabase.from('permits').insert({ feeder_id: feederId }).select('id').single();
-    if (error) { setErr(error.code === '23505' ? 'इस फीडर पर permit खुला है। "मेरे शटडाउन" से ड्राफ़्ट जारी रखें।' : error.message); return null; }
+    if (error) { setErr(error.code === '23505' ? 'इस फीडर पर पहले से permit खुला है। किसी और का हो तो उसके पूरा होने तक रुकें, आपका ड्राफ़्ट हो तो "मेरे शटडाउन" से जारी रखें।' : error.message); return null; }
     const { error: e2 } = await supabase.from('permit_crew').insert([user.id, ...crew].map((l) => ({ permit_id: data.id, lineman_id: l })));
     if (e2) { setErr(e2.message); return null; }
     setPid(data.id); window.history.replaceState(null, '', `${process.env.NEXT_PUBLIC_BASE_PATH || ''}/shutdown/?id=${data.id}`);
@@ -158,7 +162,11 @@ export default function ShutdownWizard({ id }) {
             <label>फीडर
               <select value={feederId} disabled={!!pid} onChange={(e) => setFeederId(e.target.value)} style={{ width: '100%' }}>
                 <option value="">— फीडर चुनें —</option>
-                {openFeeders.map((f) => <option key={f.id} value={f.id}>{f.name} ({f.area})</option>)}
+                {openFeeders.map((f) => {
+                  const o = openMap[f.id];
+                  const taken = o && !(pid && f.id === feederId);
+                  return <option key={f.id} value={f.id} disabled={!!taken}>{f.name} ({f.area}){taken ? ` — ${o.mine ? 'आपका ड्राफ़्ट खुला है' : `permit खुला: ${o.by_name}`}` : ''}</option>;
+                })}
               </select></label>
             <label>शटडाउन लिये जाने का कारण<input value={d.reason} onChange={(e) => setD({ ...d, reason: e.target.value })} /></label>
             <div className="lb">विभव (वोल्टेज) स्तर जहां कार्य करना है</div>
