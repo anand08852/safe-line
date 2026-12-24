@@ -46,6 +46,7 @@ const ICON = {
   alert: 'M12 3 2 20h20zM12 10v5M12 18h.01',
   image: 'M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 6M9 9h.01',
   plus: 'M12 5v14M5 12h14',
+  map: 'M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
   gear: 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2 2M16.4 16.4l2 2M5.6 18.4l2-2M16.4 7.6l2-2',
   tree: 'M4 4h6v5H4zM14 4h6v5h-6zM9 15h6v5H9zM7 9v3h10V9M12 12v3',
 };
@@ -86,6 +87,7 @@ export function Shell({ children }) {
   if (role === 'lineman') nav.push({ sec: 'शटडाउन प्रबंधन' }, ['/shutdown/', 'नया शटडाउन', 'plus'], ['/lineman/my', 'मेरे शटडाउन', 'list'], hist, evid);
   if (role === 'je') nav.push({ sec: 'शटडाउन प्रबंधन' }, hist, ['/sso/exceptions', 'अपवाद', 'alert']);
   if (role === 'admin') nav.push({ sec: 'शटडाउन प्रबंधन' }, ['/sso/pending', 'सत्यापन लंबित', 'clock'], hist, ['/sso/exceptions', 'अपवाद', 'alert'], evid, ['/reports', 'रिपोर्ट', 'file'], ['/analytics', 'विश्लेषण', 'bar']);
+  if (staff) nav.push(['/map/', 'लाइव नक्शा', 'map']);
   nav.push(['/emergency', 'आपातकाल (SOS)', 'bell']);
   if (staff) nav.push(['/audit', 'ऑडिट लॉग', 'file']);
   if (role === 'admin') nav.push({ sec: 'प्रशासन' }, ['/admin/master', 'मास्टर डेटा', 'tree'], ['/admin/users', 'प्रशासन', 'gear']);

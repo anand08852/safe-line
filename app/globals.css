@@ -108,3 +108,9 @@ select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(-
 .langsw{display:flex;border:1px solid var(--soft);border-radius:8px;overflow:hidden}
 .langsw button{flex:1;border:0;background:transparent;color:var(--ink);font:inherit;font-weight:700;padding:8px;min-height:40px;cursor:pointer}
 .langsw button[aria-pressed="true"]{background:var(--accent);color:var(--on)}
+.map{height:460px;border-radius:12px;border:1px solid var(--soft);margin:10px 0;position:relative;z-index:0}
+.pinwrap{background:none;border:0}
+.pin{width:20px;height:20px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 2px rgba(0,0,0,.35);margin:3px}
+.pin-ok{background:#2a63a8}.pin-late{background:#d99a00}.pin-sos{background:#c0211b;width:26px;height:26px;margin:0;animation:pulse 1.2s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 8px rgba(192,33,27,.25)}}
+@media(max-width:520px){.map{height:340px}}
