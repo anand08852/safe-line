@@ -16,12 +16,12 @@ export function JeHome() {
   const load = useCallback(async () => {
     const [f, p, a, pr] = await Promise.all([
       supabase.from('feeders').select('id,name,state,substation_id'),
-      supabase.from('permits').select('feeder_id,status,decl,ver'),
+      supabase.from('permits').select('feeder_id,status,decl,ver,permit_no'),
       supabase.from('audit_log').select('*').order('created_at', { ascending: false }).limit(60),
       supabase.from('profiles').select('id,full_name'),
     ]);
     const mine = new Set((f.data ?? []).filter((x) => !sid || x.substation_id === sid).map((x) => x.id));
-    const ps = (p.data ?? []).filter((x) => mine.has(x.feeder_id));
+    const ps = (p.data ?? []).filter((x) => mine.has(x.feeder_id) && x.permit_no);
     setK({
       area: ps.length,
       off: (f.data ?? []).filter((x) => mine.has(x.id) && ['earthed', 'work'].includes(x.state)).length,

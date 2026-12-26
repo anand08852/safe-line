@@ -4,7 +4,8 @@ import { LineChart, BarList } from '@/components/Charts';
 import { itemName } from '@/lib/analytics';
 
 export default function Analytics() {
-  const { data, list, err, f, setF, reset } = useAdminData();
+  const { data, list: all, err, f, setF, reset } = useAdminData();
+  const list = all.filter((p) => p.permit_no); // ड्राफ़्ट विश्लेषण में नहीं
   // साप्ताहिक औसत अनुपालन (पिछले 10 सप्ताह)
   const wk = Array.from({ length: 10 }, (_, i) => { const s = new Date(Date.now() - (9 - i) * 7 * 864e5); return s; });
   const trend = wk.map((s) => {
@@ -26,7 +27,7 @@ export default function Analytics() {
     if (!ids.has(id)) return;
     es.forEach((e, i) => {
       if (e.action !== 'permit_verify') return;
-      const dec = es.slice(i + 1).find((x) => x.action === 'permit_shutdown' || x.action === 'permit_returned');
+      const dec = es.slice(i + 1).find((x) => x.action === 'permit_shutdown' || x.action === 'permit_returned' || x.action === 'permit_rejected');
       if (!dec) return;
       const n = data.pm[dec.actor]?.full_name || '—'; const r = (sso[n] ||= { n: 0, h: 0 });
       r.n++; r.h += (new Date(dec.created_at) - new Date(e.created_at)) / 36e5;

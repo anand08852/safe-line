@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/components/Auth';
 import { ChecklistTable } from '@/components/Checklist';
+import { SafetyBadges } from '@/components/SafetyBadges';
 import { gap, ROLE_LABEL } from '@/lib/checklist';
 import { tr } from '@/lib/lang';
 import { loc } from '@/lib/lang';
@@ -15,7 +16,7 @@ const where = () => new Promise((res) => navigator.geolocation
   ? navigator.geolocation.getCurrentPosition((x) => res({ lat: x.coords.latitude, lng: x.coords.longitude }), () => res({}), { timeout: 8000, enableHighAccuracy: true })
   : res({}));
 
-export default function PermitView({ id }) {
+export default function PermitView({ id, submitted }) {
   const { user, profile } = useAuth();
   const router = useRouter();
   const [p, setP] = useState(null);
@@ -26,6 +27,8 @@ export default function PermitView({ id }) {
   const [info, setInfo] = useState('');
   const [busy, setBusy] = useState(false);
   const [otp, setOtp] = useState(null); // फीडर चार्ज का कोड (केवल क्रू को दिखता है)
+  const [decision, setDecision] = useState(null); // एस०एस०ओ०: 'return' (सुधार के लिए लौटाएं) या 'reject' (अस्वीकृत)
+  const [remark, setRemark] = useState('');
 
   const load = useCallback(async () => {
     const { data, error } = await supabase.from('permits').select('*, feeders(name,area,state)').eq('id', id).single();
@@ -44,6 +47,7 @@ export default function PermitView({ id }) {
     const ch = supabase.channel(`permit-${id}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'permits', filter: `id=eq.${id}` }, load)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'permit_crew', filter: `permit_id=eq.${id}` }, load)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'feeders' }, load)
       .subscribe();
     return () => supabase.removeChannel(ch);
   }, [load, id]);
@@ -83,6 +87,11 @@ export default function PermitView({ id }) {
     const loc = await where();
     const { error } = await supabase.from('sos_alerts').insert({ permit_id: id, ...loc });
     setErr(error?.message ?? ''); if (!error) setInfo('🚨 SOS भेज दिया गया। कंट्रोल रूम और एस०एस०ओ० को लोकेशन सहित अलर्ट गया है।');
+  }
+  async function decide() {
+    if (remark.trim().length < 5) return setErr('कुल टिप्पणी (कम से कम 5 अक्षर) जरूरी है।');
+    await patch({ status: decision === 'return' ? 'requested' : 'rejected', sso_remark: remark.trim() });
+    setDecision(null); setRemark('');
   }
   async function removeDraft() {
     if (!confirm(tr('इस ड्राफ़्ट को हटाएं?'))) return;
@@ -130,19 +139,24 @@ export default function PermitView({ id }) {
   return (
     <div className="panel">
       <h2>{p.feeders?.name}: {p.feeders?.area}</h2>
-      <ol className="steps">{STEPS.map((s, i) => <li key={s[0]} className={i < idx ? 'done' : i === idx ? 'now' : ''}>{s[1]}</li>)}</ol>
+      <div className="pid">Permit ID: {p.permit_no ? <b>{p.permit_no}</b> : <span className="note">ड्राफ़्ट: जमा करने पर ID बनेगी</span>}</div>
+      {p.status !== 'rejected' && <ol className="steps">{STEPS.map((s, i) => <li key={s[0]} className={i < idx ? 'done' : i === idx ? 'now' : ''}>{s[1]}</li>)}</ol>}
+      <SafetyBadges state={p.feeders?.state} />
+      {submitted && p.permit_no && <div className="msg ok">जमा हो गया। एस०एस०ओ० सत्यापन की प्रतीक्षा है। अपनी Permit ID नोट कर लें: <b>{p.permit_no}</b></div>}
       {err && <div className="msg" role="alert">⛔ {err}</div>}
       {info && <div className="msg ok">{info}</div>}
       <p className="note">क्रू: {crew.map((c) => c.profiles?.full_name || '—').join(', ')}</p>
       {['shutdown', 'earthed', 'work', 'done'].includes(p.status) && !isL && (
         <div className="msg warn">यह कदम केवल इस permit के क्रू का लाइनमैन कर सकता है। आपकी भूमिका: {ROLE_LABEL[profile?.role]}</div>
       )}
-      {p.status === 'verify' && !isS && <div className="msg warn">सत्यापन केवल एस०एस०ओ० कर सकता है। आपकी भूमिका: {ROLE_LABEL[profile?.role]}</div>}
+      {p.status === 'verify' && !isS && <div className="msg warn">यह permit एस०एस०ओ० के सत्यापन की प्रतीक्षा में है।</div>}
+      {p.status === 'requested' && p.permit_no && p.sso_remark && <div className="msg warn">एस०एस०ओ० ने सुधार के लिए लौटाया है। टिप्पणी: {p.sso_remark}</div>}
       {profile?.role === 'admin' && p.status === 'requested' && <button className="btn sm alt" onClick={removeDraft}>ड्राफ़्ट हटाएं</button>}
 
       {['requested', 'verify'].includes(p.status) && (
         <>
-          <p>{p.status === 'requested' ? 'लाइनमैन: फॉर्म भरें और हर प्रश्न पर ✓ या ✗ चुनें।' : 'एस०एस०ओ०: हर प्रश्न की मौके पर जांच करके ✓ या ✗ चुनें, फिर हस्ताक्षर करें।'}</p>
+          {p.status === 'requested' && <p>{isL ? 'लाइनमैन: फॉर्म भरें और हर प्रश्न पर ✓ या ✗ चुनें।' : 'यह ड्राफ़्ट है, लाइनमैन ने अभी जमा नहीं किया।'}</p>}
+          {p.status === 'verify' && isS && <p>एस०एस०ओ०: हर प्रश्न की मौके पर जांच करके ✓ या ✗ चुनें, फिर हस्ताक्षर करें।</p>}
           <div className="frm">
             {FIELDS.map(([k, l, t]) => (
               <label key={k}>{l}<input type={t || 'text'} value={d.form[k] || ''} disabled={!editForm} onChange={(e) => setForm(k, e.target.value)} /></label>
@@ -154,21 +168,43 @@ export default function PermitView({ id }) {
               ))}</div></div>
           </div>
           <ChecklistTable decl={d.decl} ver={d.ver} canDecl={editForm} canVer={p.status === 'verify' && isS}
+            hideVer={!(p.status === 'verify' && isS)}
             onDecl={(v) => setD({ ...d, decl: v })} onVer={(v) => setD({ ...d, ver: v })} />
-          {p.status === 'requested' && (
-            <button className="btn" disabled={busy || !isL} onClick={() => check(gap(d.decl, d.decl)) && patch({ form: d.form, decl: d.decl, status: 'verify' })}>घोषणा जमा करें</button>
+          {p.status === 'requested' && isL && (
+            <button className="btn" disabled={busy} onClick={() => check(gap(d.decl, d.decl)) && patch({ form: d.form, decl: d.decl, status: 'verify' })}>घोषणा जमा करें</button>
           )}
-          {p.status === 'verify' && (
+          {p.status === 'verify' && isS && (
             <>
               <div className="frm sig">
                 <label>एस०एस०ओ० का नाम (हस्ताक्षर)<input value={d.sso.name || ''} disabled={!isS} onChange={(e) => setD({ ...d, sso: { ...d.sso, name: e.target.value } })} /></label>
                 <label>एस०एस०ओ० का मो०नं०<input type="tel" value={d.sso.mob || ''} disabled={!isS} onChange={(e) => setD({ ...d, sso: { ...d.sso, mob: e.target.value } })} /></label>
               </div>
               <p className="note">शटडाउन का समय और दिनांक सत्यापन के क्षण सर्वर खुद दर्ज करेगा।</p>
-              <button className="btn" disabled={busy || !isS} onClick={() => check(gap(d.ver, d.decl)) && patch({ ver: d.ver, sso: d.sso, status: 'shutdown' })}>सत्यापित करें, शटडाउन दें</button>
-              <button className="btn alt" disabled={busy || !isS} onClick={() => patch({ status: 'requested' })}>सुधार के लिए लौटाएं</button>
+              {decision && (
+                <label style={{ display: 'block' }}>कुल टिप्पणी (अस्वीकार / सुधार के लिए अनिवार्य)
+                  <textarea rows={3} value={remark} onChange={(e) => setRemark(e.target.value)} placeholder="कारण लिखें (कम से कम 5 अक्षर)" />
+                </label>
+              )}
+              <div>
+                <button className="btn" disabled={busy} onClick={() => { setDecision(null); check(gap(d.ver, d.decl)) && patch({ ver: d.ver, sso: d.sso, status: 'shutdown' }); }}>सत्यापित करें, शटडाउन दें</button>
+                <button className="btn alt" aria-pressed={decision === 'return'} disabled={busy} onClick={() => { setErr(''); setDecision('return'); }}>सुधार के लिए लौटाएं</button>
+                <button className="btn alt" aria-pressed={decision === 'reject'} disabled={busy} onClick={() => { setErr(''); setDecision('reject'); }}>अस्वीकृत करें</button>
+              </div>
+              {decision && (
+                <div>
+                  <button className="btn sos" disabled={busy} onClick={decide}>{decision === 'return' ? 'लौटाने की पुष्टि करें' : 'अस्वीकार की पुष्टि करें'}</button>
+                  <button className="btn alt" onClick={() => { setDecision(null); setRemark(''); }}>रद्द</button>
+                </div>
+              )}
             </>
           )}
+        </>
+      )}
+
+      {p.status === 'rejected' && (
+        <>
+          <div className="msg" role="alert">यह permit एस०एस०ओ० ने अस्वीकृत कर दिया है।</div>
+          <p>एस०एस०ओ० की टिप्पणी: <b>{p.sso_remark}</b></p>
         </>
       )}
 

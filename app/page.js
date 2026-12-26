@@ -5,6 +5,7 @@ import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/components/Auth';
 import { SsoHome } from '@/components/SsoHome';
 import { LinemanHome } from '@/components/LinemanHome';
+import { SafetyBadges } from '@/components/SafetyBadges';
 import { AdminHome } from '@/components/AdminHome';
 import { JeHome } from '@/components/JeHome';
 import { loc } from '@/lib/lang';
@@ -25,7 +26,7 @@ export default function Dashboard() {
   const load = useCallback(async () => {
     const [f, p, s] = await Promise.all([
       supabase.from('feeders').select('*').order('name'),
-      supabase.from('permits').select('id,feeder_id,status,last_checkin_at').neq('status', 'closed'),
+      supabase.from('permits').select('id,feeder_id,status,last_checkin_at,permit_no').not('status', 'in', '(closed,rejected)'),
       supabase.from('sos_alerts').select('id,permits(feeders(name))').is('resolved_at', null),
     ]);
     const e = f.error || p.error || s.error;
@@ -52,7 +53,7 @@ export default function Dashboard() {
     ['--amber', 'शटडाउन', count('shutdown'), 'अर्थिंग बाकी'],
     ['--green', 'अर्थेड', count('earthed'), 'काम के लिए तैयार'],
     ['--blue', 'काम जारी', count('work'), 'लाइनमैन फील्ड में'],
-    ['--purple', 'खुले Permit', permits.length, 'अभी चल रहे'],
+    ['--purple', 'खुले Permit', permits.filter((x) => x.permit_no).length, 'अभी चल रहे'],
   ];
 
   async function charge(id) {
@@ -93,7 +94,7 @@ export default function Dashboard() {
         <h2>फीडर की स्थिति</h2>
         <div className="scroll">
           <table>
-            <thead><tr><th className="l">फीडर</th><th className="l">क्षेत्र</th><th>स्थिति</th><th>Permit</th><th>पिछला चेक-इन</th><th>कार्रवाई</th></tr></thead>
+            <thead><tr><th className="l">फीडर</th><th className="l">क्षेत्र</th><th>स्थिति</th><th>सुरक्षा संकेत</th><th>Permit</th><th>पिछला चेक-इन</th><th>कार्रवाई</th></tr></thead>
             <tbody>
               {feeders.map((f) => {
                 const p = permits.find((x) => x.feeder_id === f.id);
@@ -104,6 +105,7 @@ export default function Dashboard() {
                     <td className="n">{f.name}</td>
                     <td className="l">{f.area}</td>
                     <td><span className={`tag t-${f.state}`}>{LABEL[f.state]}</span></td>
+                    <td><SafetyBadges state={f.state} compact /></td>
                     <td>{p ? 'खुला' : <span className="z">0</span>}</td>
                     <td>{p?.status === 'work' && mins !== null ? <b style={{ color: late ? 'var(--red)' : undefined }}>{mins} मिनट पहले{late ? ' ⏰' : ''}</b> : <span className="z">—</span>}</td>
                     <td>

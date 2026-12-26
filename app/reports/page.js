@@ -1,23 +1,24 @@
 'use client';
 import { useState } from 'react';
 import { useAdminData, Filters } from '@/components/AdminData';
-import { STATUS_LABEL, fmt } from '@/lib/checklist';
+import { statusText, fmt } from '@/lib/checklist';
 import { EQUIP, itemName, exportCsv } from '@/lib/analytics';
 
 const TABS = [['daily', 'दैनिक शटडाउन रिपोर्ट'], ['comp', 'सुरक्षा अनुपालन रिपोर्ट'], ['equip', 'उपकरण उपलब्धता रिपोर्ट'], ['exc', 'अपवाद रिपोर्ट']];
 
 export default function Reports() {
-  const { data, list, err, f, setF, reset } = useAdminData();
+  const { data, list: all, err, f, setF, reset } = useAdminData();
+  const list = all.filter((p) => p.permit_no); // रिपोर्ट में केवल जमा हुए permit
   const [tab, setTab] = useState('daily');
   const jeOf = (sid) => (data?.pr || []).find((x) => x.role === 'je' && x.substation_id === sid)?.full_name || '—';
   const d = (p) => fmt(p.created_at);
   let head = [], rows = [];
   if (tab === 'daily') {
-    head = ['तारीख', 'उपकेंद्र', 'फीडर', 'वोल्टेज', 'लाइनमैन', 'जेई', 'एस०एस०ओ०', 'स्थिति', 'सुरक्षा स्थिति'];
-    rows = list.map((p) => [d(p), p.su?.name, p.fe?.name, p.vol, p.lm, jeOf(p.su?.id), p.sso || '—', STATUS_LABEL[p.status], p.fails.length ? 'अपवाद' : 'ठीक']);
+    head = ['Permit ID', 'तारीख', 'उपकेंद्र', 'फीडर', 'वोल्टेज', 'लाइनमैन', 'जेई', 'एस०एस०ओ०', 'स्थिति', 'सुरक्षा स्थिति'];
+    rows = list.map((p) => [p.permit_no, d(p), p.su?.name, p.fe?.name, p.vol, p.lm, jeOf(p.su?.id), p.sso || '—', statusText(p), p.fails.length ? 'अपवाद' : 'ठीक']);
   } else if (tab === 'comp') {
-    head = ['तारीख', 'फीडर', 'लाइनमैन', 'अनुपालन %', '✗ वाले प्रश्न'];
-    rows = list.map((p) => [d(p), p.fe?.name, p.lm, `${p.comp}%`, p.fails.map(itemName).join('; ') || '—']);
+    head = ['Permit ID', 'तारीख', 'फीडर', 'लाइनमैन', 'अनुपालन %', '✗ वाले प्रश्न'];
+    rows = list.map((p) => [p.permit_no, d(p), p.fe?.name, p.lm, `${p.comp}%`, p.fails.map(itemName).join('; ') || '—']);
   } else if (tab === 'equip') {
     head = ['उपकरण', 'उपलब्ध (✓)', 'उपलब्ध नहीं (✗)', 'उत्तर बाकी', 'उपलब्धता %'];
     rows = EQUIP.map((k) => {
@@ -25,8 +26,8 @@ export default function Reports() {
       return [itemName(k), y, n, list.length - y - n, y + n ? `${Math.round((100 * y) / (y + n))}%` : '—'];
     });
   } else {
-    head = ['तारीख', 'फीडर', 'लाइनमैन', 'अपवाद', 'स्थिति'];
-    rows = list.filter((p) => p.fails.length).map((p) => [d(p), p.fe?.name, p.lm, p.fails.map(itemName).join('; '), STATUS_LABEL[p.status]]);
+    head = ['Permit ID', 'तारीख', 'फीडर', 'लाइनमैन', 'अपवाद', 'स्थिति'];
+    rows = list.filter((p) => p.fails.length).map((p) => [p.permit_no, d(p), p.fe?.name, p.lm, p.fails.map(itemName).join('; '), statusText(p)]);
   }
   return (
     <>

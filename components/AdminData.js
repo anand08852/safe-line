@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { failed, compliance, volt } from '@/lib/analytics';
-import { STATUS_LABEL } from '@/lib/checklist';
+import { STATUS_ALL, statusKey } from '@/lib/checklist';
 
 const F0 = { from: '', to: '', zone: '', circle: '', division: '', subdivision: '', substation: '', feeder: '', voltage: '', lineman: '', sso: '', status: '' };
 
@@ -13,7 +13,7 @@ export function useAdminData() {
   useEffect(() => {
     (async () => {
       const [p, fd, ss, pr, a, s] = await Promise.all([
-        supabase.from('permits').select('id,feeder_id,requested_by,sso_id,status,form,decl,ver,created_at,shutdown_at,closed_at').order('created_at', { ascending: false }).limit(3000),
+        supabase.from('permits').select('id,permit_no,sso_remark,feeder_id,requested_by,sso_id,status,form,decl,ver,created_at,shutdown_at,closed_at').order('created_at', { ascending: false }).limit(3000),
         supabase.from('feeders').select('id,name,state,substation_id,voltage,active'),
         supabase.from('substations').select('*'),
         supabase.from('profiles').select('id,full_name,role,phone,substation_id,active'),
@@ -40,7 +40,7 @@ export function useAdminData() {
     return (!f.from || d >= f.from) && (!f.to || d <= f.to) && (!f.zone || p.su?.zone === f.zone) && (!f.circle || p.su?.circle === f.circle)
       && (!f.division || p.su?.division === f.division) && (!f.subdivision || p.su?.subdivision === f.subdivision) && (!f.substation || p.su?.id === f.substation)
       && (!f.feeder || p.feeder_id === f.feeder) && (!f.voltage || p.vol.split('/').includes(f.voltage)) && (!f.lineman || p.requested_by === f.lineman)
-      && (!f.sso || p.sso_id === f.sso) && (!f.status || p.status === f.status);
+      && (!f.sso || p.sso_id === f.sso) && (!f.status || statusKey(p) === f.status);
   }), [data, f]);
   return { data, list, err, f, setF, reset: () => setF(F0) };
 }
@@ -61,7 +61,7 @@ export function Filters({ data, f, setF, reset }) {
       {sel('zone', 'ज़ोन', u('zone'))}{sel('circle', 'सर्कल', u('circle'))}{sel('division', 'डिवीजन', u('division'))}{sel('subdivision', 'उपखंड', u('subdivision'))}
       {sel('substation', 'उपकेंद्र', (data?.ss || []).map((s) => [s.id, s.name]))}{sel('feeder', 'फीडर', (data?.fd || []).map((x) => [x.id, x.name]))}
       {sel('voltage', 'वोल्टेज', ['33KV', '11KV', 'LT'])}{sel('lineman', 'लाइनमैन', people('lineman'))}{sel('sso', 'एस०एस०ओ०', people('sso'))}
-      {sel('status', 'स्थिति', Object.entries(STATUS_LABEL))}
+      {sel('status', 'स्थिति', Object.entries(STATUS_ALL))}
       <button className="btn alt sm" onClick={reset}>फ़िल्टर हटाएं</button>
     </section>
   );

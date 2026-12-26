@@ -19,7 +19,7 @@ export function SsoHome() {
       supabase.from('permits').select('id', head).eq('sso_id', user.id),
       supabase.from('audit_log').select('id', head).eq('action', 'permit_returned').eq('actor', user.id),
       supabase.from('feeders').select('id,name,state'),
-      supabase.from('permits').select('feeder_id,status').neq('status', 'closed'),
+      supabase.from('permits').select('feeder_id,status').not('status', 'in', '(closed,rejected)'),
       supabase.from('audit_log').select('*').order('created_at', { ascending: false }).limit(8),
       supabase.from('profiles').select('id,full_name'),
     ]);

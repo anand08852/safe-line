@@ -84,7 +84,7 @@ export default function Master() {
 
       {tab === 'equip' && (
         <section className="panel scroll"><h2>सुरक्षा उपकरण</h2>
-          <p className="note">ये छह उपकरण हर शटडाउन की जॉच सूची (प्रश्न 6) में हैं और डेटाबेस के सुरक्षा नियम से जुड़े हैं, इसलिए यहां से बदले नहीं जा सकते। सूची बदलनी हो तो मुझसे कहें।</p>
+          <p className="note">ये छह उपकरण हर शटडाउन की जॉच सूची (प्रश्न 3) में हैं और डेटाबेस के सुरक्षा नियम से जुड़े हैं, इसलिए यहां से बदले नहीं जा सकते। सूची बदलनी हो तो मुझसे कहें।</p>
           <table><thead><tr><th className="l">उपकरण</th><th>कुंजी</th><th>जॉच सूची में अनिवार्य</th></tr></thead>
             <tbody>{EQUIP.map((k) => <tr key={k}><td className="n">{itemName(k)}</td><td>{k}</td><td>हाँ</td></tr>)}</tbody></table></section>
       )}

@@ -12,8 +12,9 @@ function Wizard() {
   return <ShutdownWizard id={id} />;
 }
 function Permit() {
-  const id = useSearchParams().get('id');
-  return id ? <PermitView id={id} /> : <p className="pad">कोई permit चुना नहीं गया।</p>;
+  const sp = useSearchParams();
+  const id = sp.get('id');
+  return id ? <PermitView id={id} submitted={sp.get('submitted') === '1'} /> : <p className="pad">कोई permit चुना नहीं गया।</p>;
 }
 export const ShutdownRoute = () => <Suspense fallback={Wait}><Wizard /></Suspense>;
 export const PermitRoute = () => <Suspense fallback={Wait}><Permit /></Suspense>;

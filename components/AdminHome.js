@@ -6,11 +6,12 @@ import { CRIT } from '@/lib/analytics';
 export function AdminHome() {
   const { data, list, err, f, setF, reset } = useAdminData();
   const today = new Date().toISOString().slice(0, 10);
-  const n = (fn) => list.filter(fn).length;
-  const returned = new Set((data?.a || []).filter((x) => x.action === 'permit_returned').map((x) => x.details?.permit));
+  const sub = list.filter((p) => p.permit_no); // ड्राफ़्ट (जमा नहीं हुए) गिनती से बाहर
+  const n = (fn) => sub.filter(fn).length;
+  const nd = (fn) => list.filter(fn).length; // ड्राफ़्ट सहित
   const OK = ['shutdown', 'earthed', 'work', 'done', 'closed'];
   const cards = [
-    ['--blue', 'कुल शटडाउन', list.length, 'चुने फ़िल्टर / अवधि में'],
+    ['--blue', 'कुल शटडाउन', sub.length, 'चुने फ़िल्टर / अवधि में'],
     ['--blue', 'आज के शटडाउन', n((p) => p.created_at.slice(0, 10) === today), today],
     ['--amber', 'एस०एस०ओ० सत्यापन लंबित', n((p) => p.status === 'verify'), 'एस०एस०ओ० की प्रतीक्षा'],
     ['--green', 'सत्यापित शटडाउन', n((p) => OK.includes(p.status)), 'सफलतापूर्वक सत्यापित'],
@@ -19,12 +20,12 @@ export function AdminHome() {
     ['--purple', '33 KV शटडाउन', n((p) => p.vol.includes('33KV')), 'उच्च वोल्टेज'],
     ['--purple', '11 KV शटडाउन', n((p) => p.vol.includes('11KV')), 'मध्यम वोल्टेज'],
     ['--purple', 'LT शटडाउन', n((p) => p.vol.split('/').includes('LT')), 'LT स्तर'],
-    ['--red', 'लौटाए गए (Rejected)', n((p) => returned.has(p.id)), 'एस०एस०ओ० ने लौटाए'],
-    ['--amber', 'सुधार चाहिए', n((p) => p.status === 'requested' && returned.has(p.id)), 'लाइनमैन को वापस भेजे'],
-    ['--sand', 'ड्राफ़्ट', n((p) => p.status === 'requested' && !returned.has(p.id)), 'अभी जमा नहीं हुए'],
+    ['--red', 'अस्वीकृत (Rejected)', n((p) => p.status === 'rejected'), 'एस०एस०ओ० ने अस्वीकार किए'],
+    ['--amber', 'सुधार चाहिए', n((p) => p.status === 'requested' && !!p.permit_no), 'लाइनमैन को वापस भेजे'],
+    ['--sand', 'ड्राफ़्ट', nd((p) => p.status === 'requested' && !p.permit_no), 'अभी जमा नहीं हुए'],
   ];
   const days = Array.from({ length: 30 }, (_, i) => { const d = new Date(Date.now() - (29 - i) * 864e5); return d.toISOString().slice(0, 10); });
-  const trend = days.map((d) => ({ x: d.slice(8) + '/' + d.slice(5, 7), y: list.filter((p) => p.created_at.slice(0, 10) === d).length }));
+  const trend = days.map((d) => ({ x: d.slice(8) + '/' + d.slice(5, 7), y: sub.filter((p) => p.created_at.slice(0, 10) === d).length }));
   const vd = [['33KV', n((p) => p.vol.includes('33KV'))], ['11KV', n((p) => p.vol.includes('11KV'))], ['LT', n((p) => p.vol.split('/').includes('LT'))]].map(([k, v]) => ({ k, v }));
   return (
     <>

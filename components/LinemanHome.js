@@ -16,16 +16,15 @@ export function LinemanHome() {
     if (!user) return;
     const head = { count: 'exact', head: true };
     const [tot, pend, conf, ret, req, a, pr, f] = await Promise.all([
-      supabase.from('permits').select('id', head),
+      supabase.from('permits').select('id', head).not('permit_no', 'is', null),
       supabase.from('permits').select('id', head).eq('status', 'verify'),
       supabase.from('permit_crew').select('permit_id,permits!inner(status)').eq('lineman_id', user.id).is('safe_confirmed_at', null).eq('permits.status', 'done'),
-      supabase.from('audit_log').select('details').eq('action', 'permit_returned'),
-      supabase.from('permits').select('id').eq('status', 'requested'),
+      supabase.from('permits').select('id', head).eq('status', 'requested').not('permit_no', 'is', null),
+      Promise.resolve({ data: [] }),
       supabase.from('audit_log').select('*').order('created_at', { ascending: false }).limit(8),
       supabase.from('profiles').select('id,full_name'), supabase.from('feeders').select('id,name'),
     ]);
-    const returned = new Set((ret.data ?? []).map((r) => r.details?.permit));
-    setK({ total: tot.count ?? 0, pending: pend.count ?? 0, confirm: (conf.data ?? []).length, action: (req.data ?? []).filter((x) => returned.has(x.id)).length });
+    setK({ total: tot.count ?? 0, pending: pend.count ?? 0, confirm: (conf.data ?? []).length, action: ret.count ?? 0 });
     setRows(a.data ?? []);
     setNames(Object.fromEntries((pr.data ?? []).map((x) => [x.id, x.full_name])));
     setFn(Object.fromEntries((f.data ?? []).map((x) => [x.id, x.name])));

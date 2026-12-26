@@ -21,6 +21,7 @@ export default function ShutdownWizard({ id }) {
   const [je, setJe] = useState(null);
   const [feeders, setFeeders] = useState([]);
   const [mates, setMates] = useState([]);
+  const [remark, setRemark] = useState(''); // एस०एस०ओ० की टिप्पणी (लौटाने पर)
   const [openMap, setOpenMap] = useState({}); // किन फीडरों पर permit खुला है (किसी का भी)
   const [crew, setCrew] = useState([]);
   const [feederId, setFeederId] = useState('');
@@ -50,10 +51,11 @@ export default function ShutdownWizard({ id }) {
         setSub(s.data); setJe(j.data?.[0] || null); setFeeders(f.data ?? []); setMates((m.data ?? []).filter((x) => x.id !== user.id));
       }
       if (id) {
-        const p = await supabase.from('permits').select('feeder_id,status,form,decl').eq('id', id).single();
+        const p = await supabase.from('permits').select('feeder_id,status,form,decl,sso_remark,permit_no').eq('id', id).single();
         if (p.error) return setErr(p.error.message);
         if (p.data.status !== 'requested') { router.replace(`/permit/?id=${id}`); return; }
         setFeederId(p.data.feeder_id); setDecl(p.data.decl || {});
+        if (p.data.permit_no && p.data.sso_remark) setRemark(p.data.sso_remark);
         setD({ ...EMPTY, ...(p.data.form || {}), photos: p.data.form?.photos || [] });
         const c = await supabase.from('permit_crew').select('lineman_id').eq('permit_id', id);
         setCrew((c.data ?? []).map((x) => x.lineman_id).filter((x) => x !== user.id));
@@ -125,7 +127,7 @@ export default function ShutdownWizard({ id }) {
     if (!d.photos.length) return setErr('कम से कम एक फोटो जोड़ें।');
     setBusy(true); const e = await save({ status: 'verify' }); setBusy(false);
     if (e) return setErr(e.message);
-    router.push(`/permit/?id=${pid}`);
+    router.push(`/permit/?id=${pid}&submitted=1`);
   }
 
   if (!profile || !ready) return <p className="pad">{err || 'लोड हो रहा है…'}</p>;
@@ -141,6 +143,7 @@ export default function ShutdownWizard({ id }) {
         <ol className="wiz">{STEPS.map((s, i) => <li key={s} className={i + 1 < step ? 'done' : i + 1 === step ? 'now' : ''}><i>{i + 1 < step ? '✓' : i + 1}</i>{s}</li>)}</ol>
         {err && <div className="msg" role="alert">⛔ {err}</div>}
         {info && <div className="msg ok">{info}</div>}
+        {remark && <div className="msg warn">एस०एस०ओ० ने सुधार के लिए लौटाया है। टिप्पणी: {remark}</div>}
 
         {step === 1 && (
           <>
@@ -191,7 +194,7 @@ export default function ShutdownWizard({ id }) {
             <h2>फोटो</h2>
             <p className="note">साक्ष्य के लिए फोटो जोड़ें, जैसे ब्रेकर रैकआउट पोजीशन और शटडाउन प्लेट। अर्थिंग की फोटो बाद के चरण में ली जाएगी।</p>
             <div className="filters">
-              <label>फोटो का प्रकार<select value={label} onChange={(e) => setLabel(e.target.value)}>{LABELS.map((l) => <option key={l} value={l}>{l}</option>)}</select></label>
+              <label>फोटो की श्रेणी<select value={label} onChange={(e) => setLabel(e.target.value)}>{LABELS.map((l) => <option key={l} value={l}>{l}</option>)}</select></label>
               <label>फोटो चुनें / खींचें<input type="file" accept="image/*" capture="environment" disabled={busy} onChange={upload} /></label>
             </div>
             <div className="thumbs">{d.photos.map((x) => (
